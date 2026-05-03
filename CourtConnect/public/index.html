@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CourtConnect - ระบบจัดการข้อมูลสนามกีฬา Sports Field Management System พัฒนาด้วย MongoDB NoSQL">
+  <title>CourtConnect | ระบบจัดการสนามกีฬา</title>
+  
+  <!-- Google Fonts - Inter สำหรับ Typography ที่สวยงาม -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <!-- ============================================ -->
+  <!-- SIDEBAR NAVIGATION -->
+  <!-- ============================================ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">
+          <i data-lucide="trophy"></i>
+        </div>
+        <div class="logo-text">
+          <h1>CourtConnect</h1>
+          <span>Sports Field Manager</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-item active" data-section="dashboard" id="nav-dashboard">
+        <i data-lucide="layout-dashboard"></i>
+        <span>แดชบอร์ด</span>
+      </a>
+      <a href="#" class="nav-item" data-section="fields" id="nav-fields">
+        <i data-lucide="map-pin"></i>
+        <span>สนามกีฬาทั้งหมด</span>
+      </a>
+      <a href="#" class="nav-item" data-section="add-field" id="nav-add-field">
+        <i data-lucide="plus-circle"></i>
+        <span>เพิ่มสนามกีฬา</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="tech-badge">
+        <i data-lucide="database"></i>
+        <span>MongoDB + Node.js</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============================================ -->
+  <!-- MAIN CONTENT AREA -->
+  <!-- ============================================ -->
+  <main class="main-content">
+
+    <!-- Top Bar -->
+    <header class="topbar">
+      <button class="menu-toggle" id="menu-toggle">
+        <i data-lucide="menu"></i>
+      </button>
+      <div class="topbar-title">
+        <h2 id="page-title">แดชบอร์ด</h2>
+        <p id="page-subtitle">ภาพรวมระบบจัดการสนามกีฬา</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="connection-status" id="connection-status">
+          <span class="status-dot"></span>
+          <span class="status-text">กำลังเชื่อมต่อ...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Content Container -->
+    <div class="content-container">
+
+      <!-- ======================================== -->
+      <!-- SECTION: Dashboard -->
+      <!-- ======================================== -->
+      <section class="section active" id="section-dashboard">
+        
+        <!-- Stats Cards -->
+        <div class="stats-grid">
+          <div class="stat-card" id="stat-total">
+            <div class="stat-icon total">
+              <i data-lucide="map-pin"></i>
+            </div>
+            <div class="stat-info">
+              <span class="stat-label">สนามทั้งหมด</span>
+              <span class="stat-value" id="stat-total-value">-</span>
+            </div>
+          </div>
+          <div class="stat-card" id="stat-available">
+            <div class="stat-icon available">
+              <i data-lucide="check-circle"></i>
+            </div>
+            <div class="stat-info">
+              <span class="stat-label">พร้อมใช้งาน</span>
+              <span class="stat-value" id="stat-available-value">-</span>
+            </div>
+          </div>
+          <div class="stat-card" id="stat-unavailable">
+            <div class="stat-icon unavailable">
+              <i data-lucide="x-circle"></i>
+            </div>
+            <div class="stat-info">
+              <span class="stat-label">ปิดปรับปรุง</span>
+              <span class="stat-value" id="stat-unavailable-value">-</span>
+            </div>
+          </div>
+          <div class="stat-card" id="stat-types">
+            <div class="stat-icon types">
+              <i data-lucide="layers"></i>
+            </div>
+            <div class="stat-info">
+              <span class="stat-label">ประเภทกีฬา</span>
+              <span class="stat-value" id="stat-types-value">-</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Fields -->
+        <div class="card">
+          <div class="card-header">
+            <h3><i data-lucide="clock"></i> สนามกีฬาล่าสุด</h3>
+            <button class="btn btn-ghost" onclick="navigateTo('fields')">
+              ดูทั้งหมด <i data-lucide="arrow-right"></i>
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="fields-grid" id="recent-fields-grid">
+              <!-- จะถูกเติมด้วย JavaScript -->
+              <div class="loading-spinner">
+                <div class="spinner"></div>
+                <p>กำลังโหลดข้อมูล...</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================== -->
+      <!-- SECTION: All Fields -->
+      <!-- ======================================== -->
+      <section class="section" id="section-fields">
+        
+        <!-- Toolbar -->
+        <div class="toolbar">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="search-input" placeholder="ค้นหาสนามกีฬา...">
+          </div>
+          <div class="filter-group">
+            <select id="filter-sport" class="filter-select">
+              <option value="">ทุกประเภท</option>
+              <option value="ฟุตบอล">⚽ ฟุตบอล</option>
+              <option value="บาสเกตบอล">🏀 บาสเกตบอล</option>
+              <option value="แบดมินตัน">🏸 แบดมินตัน</option>
+              <option value="เทนนิส">🎾 เทนนิส</option>
+              <option value="วอลเลย์บอล">🏐 วอลเลย์บอล</option>
+              <option value="ว่ายน้ำ">🏊 ว่ายน้ำ</option>
+            </select>
+            <select id="filter-status" class="filter-select">
+              <option value="">ทุกสถานะ</option>
+              <option value="true">✅ พร้อมใช้งาน</option>
+              <option value="false">🔧 ปิดปรับปรุง</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="navigateTo('add-field')">
+            <i data-lucide="plus"></i> เพิ่มสนามกีฬา
+          </button>
+        </div>
+
+        <!-- Fields List -->
+        <div class="fields-grid" id="all-fields-grid">
+          <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>กำลังโหลดข้อมูล...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================== -->
+      <!-- SECTION: Add / Edit Field -->
+      <!-- ======================================== -->
+      <section class="section" id="section-add-field">
+        <div class="form-container">
+          <div class="card">
+            <div class="card-header">
+              <h3 id="form-title"><i data-lucide="plus-circle"></i> เพิ่มสนามกีฬาใหม่</h3>
+            </div>
+            <div class="card-body">
+              <form id="field-form" onsubmit="handleFormSubmit(event)">
+                <!-- Hidden ID field for edit mode -->
+                <input type="hidden" id="field-id">
+                
+                <div class="form-grid">
+                  <!-- ชื่อสนาม -->
+                  <div class="form-group">
+                    <label for="field-name">
+                      <i data-lucide="text"></i> ชื่อสนาม <span class="required">*</span>
+                    </label>
+                    <input type="text" id="field-name" placeholder="เช่น สนามฟุตบอล A" required>
+                  </div>
+
+                  <!-- ประเภทกีฬา -->
+                  <div class="form-group">
+                    <label for="field-sport-type">
+                      <i data-lucide="trophy"></i> ประเภทกีฬา <span class="required">*</span>
+                    </label>
+                    <select id="field-sport-type" required>
+                      <option value="">-- เลือกประเภทกีฬา --</option>
+                      <option value="ฟุตบอล">⚽ ฟุตบอล</option>
+                      <option value="บาสเกตบอล">🏀 บาสเกตบอล</option>
+                      <option value="แบดมินตัน">🏸 แบดมินตัน</option>
+                      <option value="เทนนิส">🎾 เทนนิส</option>
+                      <option value="วอลเลย์บอล">🏐 วอลเลย์บอล</option>
+                      <option value="ว่ายน้ำ">🏊 ว่ายน้ำ</option>
+                    </select>
+                  </div>
+
+                  <!-- ราคาต่อชั่วโมง -->
+                  <div class="form-group">
+                    <label for="field-price">
+                      <i data-lucide="banknote"></i> ราคาต่อชั่วโมง (บาท) <span class="required">*</span>
+                    </label>
+                    <input type="number" id="field-price" placeholder="เช่น 500" min="0" required>
+                  </div>
+
+                  <!-- ความจุ -->
+                  <div class="form-group">
+                    <label for="field-capacity">
+                      <i data-lucide="users"></i> ความจุ (คน)
+                    </label>
+                    <input type="number" id="field-capacity" placeholder="เช่น 22" min="0">
+                  </div>
+
+                  <!-- ตำแหน่ง -->
+                  <div class="form-group">
+                    <label for="field-location">
+                      <i data-lucide="navigation"></i> ตำแหน่ง / โซน
+                    </label>
+                    <input type="text" id="field-location" placeholder="เช่น โซน A อาคาร 1">
+                  </div>
+
+                  <!-- สถานะ -->
+                  <div class="form-group">
+                    <label for="field-available">
+                      <i data-lucide="toggle-left"></i> สถานะ
+                    </label>
+                    <select id="field-available">
+                      <option value="true">✅ พร้อมใช้งาน</option>
+                      <option value="false">🔧 ปิดปรับปรุง</option>
+                    </select>
+                  </div>
+
+                  <!-- รายละเอียด (Full width) -->
+                  <div class="form-group full-width">
+                    <label for="field-description">
+                      <i data-lucide="file-text"></i> รายละเอียด
+                    </label>
+                    <textarea id="field-description" rows="3" placeholder="รายละเอียดเพิ่มเติมเกี่ยวกับสนามกีฬา..."></textarea>
+                  </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="form-actions">
+                  <button type="button" class="btn btn-ghost" onclick="resetForm()">
+                    <i data-lucide="x"></i> ยกเลิก
+                  </button>
+                  <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                    <i data-lucide="save"></i> <span id="form-submit-text">บันทึกข้อมูล</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /.content-container -->
+  </main>
+
+  <!-- ============================================ -->
+  <!-- MODAL: View / Delete Confirmation -->
+  <!-- ============================================ -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal" id="modal">
+      <div class="modal-header" id="modal-header">
+        <h3 id="modal-title">รายละเอียด</h3>
+        <button class="modal-close" onclick="closeModal()">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <!-- Dynamic content -->
+      </div>
+      <div class="modal-footer" id="modal-footer">
+        <!-- Dynamic buttons -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================ -->
+  <!-- TOAST NOTIFICATIONS -->
+  <!-- ============================================ -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Main JavaScript -->
+  <script src="/js/app.js"></script>
+</body>
+</html>

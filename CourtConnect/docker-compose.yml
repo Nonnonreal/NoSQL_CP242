@@ -1,0 +1,55 @@
+# =============================================================
+# Docker Compose - MongoDB & Mongo Express
+# =============================================================
+# ไฟล์นี้ใช้สำหรับรัน MongoDB (ฐานข้อมูล NoSQL) และ
+# Mongo Express (Web GUI สำหรับจัดการ Database) ผ่าน Docker
+# =============================================================
+
+services:
+  # --- MongoDB Service ---
+  # ฐานข้อมูล NoSQL ที่ใช้เก็บข้อมูลสนามกีฬา
+  mongodb:
+    image: mongo:7.0                     # ใช้ MongoDB เวอร์ชัน 7.0 (LTS)
+    container_name: courtconnect-mongo   # ตั้งชื่อ container เพื่อง่ายต่อการอ้างอิง
+    restart: unless-stopped              # รีสตาร์ทอัตโนมัติเมื่อ container หยุดทำงาน
+    ports:
+      - "27017:27017"                    # เปิด port 27017 สำหรับเชื่อมต่อจากแอปพลิเคชัน
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin       # ชื่อผู้ใช้ root ของ MongoDB
+      MONGO_INITDB_ROOT_PASSWORD: password123 # รหัสผ่าน root (สำหรับการเรียนรู้เท่านั้น)
+      MONGO_INITDB_DATABASE: courtconnect     # ชื่อ database เริ่มต้น
+    volumes:
+      - mongodb_data:/data/db            # เก็บข้อมูลถาวร (Persistent Volume)
+      - ./mongo-init/init.js:/docker-entrypoint-initdb.d/init.js:ro  # Script เริ่มต้น
+    networks:
+      - courtconnect-network
+
+  # --- Mongo Express Service ---
+  # Web GUI สำหรับดู/จัดการข้อมูลใน MongoDB ผ่าน Browser
+  mongo-express:
+    image: mongo-express:1.0             # ใช้ Mongo Express เวอร์ชัน 1.0
+    container_name: courtconnect-express # ตั้งชื่อ container
+    restart: unless-stopped
+    ports:
+      - "8081:8081"                      # เปิด port 8081 สำหรับเข้าถึง Web GUI
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: admin       # ชื่อผู้ใช้สำหรับเชื่อมต่อ MongoDB
+      ME_CONFIG_MONGODB_ADMINPASSWORD: password123 # รหัสผ่านสำหรับเชื่อมต่อ MongoDB
+      ME_CONFIG_MONGODB_URL: mongodb://admin:password123@mongodb:27017/
+      ME_CONFIG_BASICAUTH: "false"                 # ปิด Basic Auth เพื่อความสะดวก
+    depends_on:
+      - mongodb                          # รอให้ MongoDB พร้อมก่อนถึงจะเริ่ม
+    networks:
+      - courtconnect-network
+
+# --- Volumes ---
+# สร้าง named volume สำหรับเก็บข้อมูล MongoDB แบบถาวร
+volumes:
+  mongodb_data:
+    driver: local
+
+# --- Networks ---
+# สร้าง network สำหรับให้ services สื่อสารกันภายใน
+networks:
+  courtconnect-network:
+    driver: bridge
