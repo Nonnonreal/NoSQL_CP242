@@ -351,35 +351,253 @@ router.delete('/:id', async (req, res) => {
 
 ---
 
-## 4. โครงสร้าง Data Model
+## 4. โครงสร้าง Data Model (Document Schema)
 
-### Document Schema ของ Collection "fields"
+### 4.1 ภาพรวม Database Architecture
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                    MongoDB Server (v7.0)                      │
+│  ┌────────────────────────────────────────────────────────┐   │
+│  │              Database: courtconnect                     │   │
+│  │  ┌──────────────────────────────────────────────────┐  │   │
+│  │  │          Collection: fields                       │  │   │
+│  │  │  ┌────────────────────────────────────────────┐  │  │   │
+│  │  │  │  Document 1: สนามฟุตบอล A                  │  │  │   │
+│  │  │  │  Document 2: สนามบาสเกตบอล B1              │  │  │   │
+│  │  │  │  Document 3: คอร์ตแบดมินตัน C1              │  │  │   │
+│  │  │  │  Document 4: สนามเทนนิส D1                 │  │  │   │
+│  │  │  │  Document 5: สนามวอลเลย์บอล E1             │  │  │   │
+│  │  │  │  Document 6: สระว่ายน้ำ F1                  │  │  │   │
+│  │  │  │  ...                                       │  │  │   │
+│  │  │  └────────────────────────────────────────────┘  │  │   │
+│  │  └──────────────────────────────────────────────────┘  │   │
+│  └────────────────────────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────────────┘
+```
+
+โปรเจกต์นี้ใช้ MongoDB 1 Database (`courtconnect`) ที่มี 1 Collection (`fields`) สำหรับเก็บข้อมูลสนามกีฬาทั้งหมด โดยใช้รูปแบบ **Embedded Document Pattern** เก็บทุกข้อมูลของสนามไว้ใน Document เดียว ไม่มีการอ้างอิงข้าม Collection (ไม่ใช้ Reference)
+
+---
+
+### 4.2 Document Schema — Collection: `fields`
+
+แต่ละ Document ใน Collection `fields` แทนข้อมูลสนามกีฬา 1 แห่ง มีโครงสร้างดังนี้:
 
 ```javascript
 {
-  "_id": ObjectId("..."),        // ID อัตโนมัติจาก MongoDB (Primary Key)
-  "name": "สนามฟุตบอล A",       // String - ชื่อสนาม (จำเป็น)
-  "sportType": "ฟุตบอล",         // String - ประเภทกีฬา (จำเป็น)
-  "pricePerHour": 800,           // Number - ราคาต่อชั่วโมง (จำเป็น)
-  "isAvailable": true,           // Boolean - สถานะพร้อมใช้งาน
-  "description": "...",          // String - รายละเอียด
-  "location": "โซน A อาคาร 1",  // String - ตำแหน่ง
-  "capacity": 22,                // Number - ความจุ (คน)
-  "imageUrl": "/images/...",     // String - URL รูปภาพ
-  "createdAt": ISODate("..."),   // Date - วันที่สร้าง
-  "updatedAt": ISODate("...")    // Date - วันที่แก้ไขล่าสุด
+  "_id":          ObjectId("6651abc123def456789abcde"),
+  "name":         "สนามฟุตบอล A",
+  "sportType":    "ฟุตบอล",
+  "pricePerHour": 800,
+  "isAvailable":  true,
+  "description":  "สนามหญ้าเทียมขนาดมาตรฐาน 11 คน พร้อมไฟส่องสว่าง",
+  "location":     "โซน A อาคาร 1",
+  "capacity":     22,
+  "imageUrl":     "/images/football.svg",
+  "createdAt":    ISODate("2025-05-05T10:30:00.000Z"),
+  "updatedAt":    ISODate("2025-05-05T10:30:00.000Z")
 }
 ```
 
-### ข้อแตกต่างจาก SQL (Relational Database)
+---
 
-| หัวข้อ | SQL (MySQL) | NoSQL (MongoDB) |
-|--------|-------------|-----------------|
-| โครงสร้าง | Table + Row + Column | Collection + Document + Field |
-| Schema | ต้องกำหนดล่วงหน้า (Rigid) | ยืดหยุ่น (Flexible) |
-| Primary Key | AUTO_INCREMENT | ObjectId อัตโนมัติ |
-| ภาษาคำสั่ง | SQL (SELECT, INSERT) | JavaScript Methods (find, insertOne) |
-| รูปแบบข้อมูล | Row-based | JSON/BSON Document |
+### 4.3 รายละเอียด Field ทั้งหมด
+
+| # | Field Name | BSON Type | จำเป็น | ค่าเริ่มต้น | คำอธิบาย |
+|---|-----------|-----------|:------:|------------|----------|
+| 1 | `_id` | ObjectId | ✅ (auto) | สร้างอัตโนมัติ | Primary Key ขนาด 12 bytes (24 hex chars) สร้างโดย MongoDB |
+| 2 | `name` | String | ✅ | — | ชื่อสนามกีฬา เช่น `"สนามฟุตบอล A"` |
+| 3 | `sportType` | String | ✅ | — | ประเภทกีฬา เช่น `"ฟุตบอล"`, `"บาสเกตบอล"`, `"แบดมินตัน"` |
+| 4 | `pricePerHour` | Number (Double) | ✅ | — | ราคาค่าเช่าต่อชั่วโมง (บาท) แปลงด้วย `Number()` |
+| 5 | `isAvailable` | Boolean | ❌ | `true` | สถานะพร้อมใช้งาน (`true` = เปิดให้บริการ, `false` = ปิดปรับปรุง) |
+| 6 | `description` | String | ❌ | `""` (ว่าง) | รายละเอียดเพิ่มเติมของสนาม |
+| 7 | `location` | String | ❌ | `""` (ว่าง) | ตำแหน่งที่ตั้ง เช่น `"โซน A อาคาร 1"` |
+| 8 | `capacity` | Number (Int) | ❌ | `0` | ความจุสูงสุด (จำนวนคน) แปลงด้วย `Number()` |
+| 9 | `imageUrl` | String | ❌ | `"/images/default.svg"` | URL ของรูปภาพประกอบสนาม |
+| 10 | `createdAt` | Date (ISODate) | ✅ (auto) | `new Date()` | Timestamp วันที่สร้าง Document — ตั้งค่าอัตโนมัติตอน Create |
+| 11 | `updatedAt` | Date (ISODate) | ✅ (auto) | `new Date()` | Timestamp วันที่แก้ไขล่าสุด — อัปเดตอัตโนมัติตอน Update |
+
+---
+
+### 4.4 Validation Rules (Application-Level)
+
+เนื่องจาก MongoDB เป็น Schema-less การตรวจสอบข้อมูล (Validation) ทำที่ **ระดับ Application** ใน `routes/fields.js`:
+
+```javascript
+// ✅ ตรวจสอบข้อมูลที่จำเป็นก่อน Insert
+if (!name || !sportType || pricePerHour === undefined) {
+  return res.status(400).json({
+    success: false,
+    message: '⚠️ กรุณากรอกข้อมูลที่จำเป็น: name, sportType, pricePerHour'
+  });
+}
+
+// ✅ แปลงประเภทข้อมูลให้ถูกต้อง
+pricePerHour: Number(pricePerHour),  // string → number
+capacity: Number(capacity) || 0,     // string → number (default 0)
+isAvailable: isAvailable !== false,  // default true
+
+// ✅ ตรวจสอบ ObjectId ก่อน Read/Update/Delete
+if (!ObjectId.isValid(req.params.id)) {
+  return res.status(400).json({ message: '⚠️ รูปแบบ ID ไม่ถูกต้อง' });
+}
+```
+
+| กฎ | ตรวจสอบที่ | รายละเอียด |
+|----|-----------|------------|
+| `name` ต้องไม่เป็นค่าว่าง | POST `/api/fields` | คืน HTTP 400 ถ้าไม่ส่ง |
+| `sportType` ต้องไม่เป็นค่าว่าง | POST `/api/fields` | คืน HTTP 400 ถ้าไม่ส่ง |
+| `pricePerHour` ต้องมีค่า | POST `/api/fields` | คืน HTTP 400 ถ้า `undefined` |
+| `_id` ต้องเป็น ObjectId ที่ถูกต้อง | GET/PUT/DELETE `/:id` | คืน HTTP 400 ถ้ารูปแบบผิด |
+| `pricePerHour` แปลงเป็น Number | POST, PUT | ใช้ `Number()` เพื่อแปลง |
+| `capacity` แปลงเป็น Number | POST, PUT | ใช้ `Number()` หรือ default `0` |
+
+---
+
+### 4.5 Document Lifecycle (วงจรชีวิตข้อมูล)
+
+```
+   ┌─────────┐     insertOne()      ┌────────────────┐
+   │  Client │ ──────────────────►  │   CREATE       │
+   │  POST   │                      │  สร้าง Document │
+   └─────────┘                      │  ใหม่ + ตั้งค่า │
+                                    │  createdAt      │
+                                    │  updatedAt      │
+                                    └───────┬────────┘
+                                            │
+                                            ▼
+                                    ┌────────────────┐
+                                    │   STORED       │
+                                    │  ใน Collection  │◄──────────┐
+                                    │  "fields"       │           │
+                                    └───┬───┬────────┘           │
+                                        │   │                     │
+                          find() /      │   │  findOneAndUpdate() │
+                          findOne()     │   │  + $set operator    │
+                                        │   │  อัปเดต updatedAt   │
+                                        ▼   ▼                     │
+                                    ┌────────────────┐           │
+                                    │   READ /       │───────────┘
+                                    │   UPDATE       │
+                                    └───────┬────────┘
+                                            │
+                                            │ findOneAndDelete()
+                                            ▼
+                                    ┌────────────────┐
+                                    │   DELETE       │
+                                    │  ลบ Document    │
+                                    │  ถาวร (Hard    │
+                                    │  Delete)       │
+                                    └────────────────┘
+```
+
+| Operation | MongoDB Method | Timestamp ที่เปลี่ยน |
+|-----------|---------------|---------------------|
+| Create | `insertOne()` | ตั้งค่า `createdAt` + `updatedAt` = `new Date()` |
+| Read | `find()` / `findOne()` | ไม่เปลี่ยน |
+| Update | `findOneAndUpdate()` + `$set` | อัปเดต `updatedAt` = `new Date()` |
+| Delete | `findOneAndDelete()` | Document ถูกลบถาวร |
+
+---
+
+### 4.6 ตัวอย่าง Sample Documents ทั้งหมด
+
+ข้อมูลตัวอย่าง 6 รายการที่สร้างโดย `mongo-init/init.js` เมื่อ Container เริ่มครั้งแรก:
+
+| # | name | sportType | pricePerHour | isAvailable | capacity | location |
+|---|------|-----------|:------------:|:-----------:|:--------:|----------|
+| 1 | สนามฟุตบอล A | ฟุตบอล | 800 | ✅ | 22 | โซน A อาคาร 1 |
+| 2 | สนามบาสเกตบอล B1 | บาสเกตบอล | 500 | ✅ | 10 | โซน B ชั้น 2 |
+| 3 | คอร์ตแบดมินตัน C1 | แบดมินตัน | 200 | ✅ | 4 | โซน C ชั้น 1 |
+| 4 | สนามเทนนิส D1 | เทนนิส | 400 | ❌ | 4 | โซน D กลางแจ้ง |
+| 5 | สนามวอลเลย์บอล E1 | วอลเลย์บอล | 350 | ✅ | 12 | โซน E ชั้น 1 |
+| 6 | สระว่ายน้ำ F1 | ว่ายน้ำ | 150 | ✅ | 30 | โซน F ชั้น B1 |
+
+---
+
+### 4.7 ทำไมใช้ Embedded Document Pattern?
+
+ในการออกแบบ Data Model สำหรับ MongoDB มี 2 รูปแบบหลัก:
+
+| รูปแบบ | คำอธิบาย | เมื่อไหร่ใช้ |
+|--------|----------|-------------|
+| **Embedded** (ฝังข้อมูลใน Document เดียว) | เก็บข้อมูลทั้งหมดไว้ใน Document เดียวกัน | ข้อมูลมีความสัมพันธ์แบบ 1:1 หรือ 1:Few |
+| **Reference** (อ้างอิง ObjectId ข้าม Collection) | เก็บ ObjectId เพื่ออ้างอิงไป Collection อื่น | ข้อมูลมีความสัมพันธ์แบบ 1:Many หรือ Many:Many |
+
+**โปรเจกต์นี้เลือกใช้ Embedded Pattern** เพราะ:
+
+1. **ข้อมูลเป็นอิสระ** — ข้อมูลสนามแต่ละแห่งไม่ต้องอ้างอิงข้อมูลจาก Collection อื่น
+2. **อ่านข้อมูลครบในครั้งเดียว** — ไม่ต้อง `$lookup` (JOIN) ข้าม Collection ทำให้ Query เร็ว
+3. **ข้อมูลแต่ละสนามมีโครงสร้างคล้ายกัน** — ทุกสนามมี Field เดียวกันแต่ค่าต่างกัน
+4. **ขนาด Document เล็ก** — ข้อมูลสนาม 1 แห่ง ไม่เกินขนาดจำกัด 16 MB ของ MongoDB
+
+```
+❌ ไม่ใช้ Reference Pattern:                    ✅ ใช้ Embedded Pattern:
+                                                
+┌────────────┐    ┌─────────────┐              ┌──────────────────────────┐
+│ fields     │    │ locations   │              │ fields                    │
+│ _id        │    │ _id         │              │ _id                       │
+│ name       │    │ zone        │              │ name                      │
+│ locationId │───►│ building    │              │ sportType                 │
+│ ...        │    │ floor       │              │ pricePerHour              │
+└────────────┘    └─────────────┘              │ location: "โซน A อาคาร 1"│
+  ↑ ต้อง JOIN 2 Collections                    │ ...ข้อมูลครบใน Doc เดียว   │
+                                               └──────────────────────────┘
+                                                 ↑ อ่านครั้งเดียวจบ
+```
+
+---
+
+### 4.8 เปรียบเทียบ SQL vs NoSQL Data Model
+
+| หัวข้อ | SQL (MySQL) | NoSQL (MongoDB) — โปรเจกต์นี้ |
+|--------|-------------|-------------------------------|
+| โครงสร้างข้อมูล | Table → Row → Column | Collection → Document → Field |
+| Schema | ต้องกำหนดล่วงหน้า (Rigid Schema) | ยืดหยุ่น (Flexible / Schema-less) |
+| Primary Key | `id INT AUTO_INCREMENT` | `_id: ObjectId()` สร้างอัตโนมัติ |
+| ภาษาคำสั่ง | SQL (SELECT, INSERT, UPDATE, DELETE) | JavaScript Methods (find, insertOne, findOneAndUpdate, findOneAndDelete) |
+| รูปแบบข้อมูล | Row-based (แต่ละแถวเหมือนกัน) | JSON/BSON Document (แต่ละ Document อาจต่างกัน) |
+| การ JOIN | ใช้ `JOIN` ข้ามตาราง | ใช้ Embedded Document หรือ `$lookup` |
+| การเพิ่ม Field | ต้อง `ALTER TABLE ADD COLUMN` | เพิ่มใน Document ได้เลย ไม่ต้อง migrate |
+| Validation | `NOT NULL`, `CHECK`, `FOREIGN KEY` | Application-level หรือ JSON Schema Validation |
+
+**ตัวอย่างเปรียบเทียบ SQL vs MongoDB:**
+
+```sql
+-- SQL: สร้างตาราง
+CREATE TABLE fields (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  name        VARCHAR(255) NOT NULL,
+  sport_type  VARCHAR(100) NOT NULL,
+  price       DECIMAL(10,2) NOT NULL,
+  is_available BOOLEAN DEFAULT TRUE,
+  description TEXT,
+  location    VARCHAR(255),
+  capacity    INT DEFAULT 0,
+  image_url   VARCHAR(500),
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- SQL: เพิ่มข้อมูล
+INSERT INTO fields (name, sport_type, price) VALUES ('สนามฟุตบอล A', 'ฟุตบอล', 800);
+```
+
+```javascript
+// MongoDB: ไม่ต้องสร้างตาราง — เพิ่มข้อมูลได้เลย
+db.fields.insertOne({
+  name: "สนามฟุตบอล A",
+  sportType: "ฟุตบอล",
+  pricePerHour: 800,
+  isAvailable: true,
+  description: "สนามหญ้าเทียมขนาดมาตรฐาน 11 คน",
+  location: "โซน A อาคาร 1",
+  capacity: 22,
+  createdAt: new Date(),
+  updatedAt: new Date()
+});
+```
 
 ---
 
@@ -420,28 +638,158 @@ async function connectDB() {
 
 ## 6. Use-Case ของแอปพลิเคชัน
 
-### Use-Case: ระบบจัดการข้อมูลสนามกีฬา
-
 **ผู้ใช้งาน:** ผู้ดูแลระบบสนามกีฬา (Admin)
 
-| Use-Case | คำอธิบาย | CRUD |
-|----------|----------|------|
-| ดูแดชบอร์ด | ดูภาพรวมจำนวนสนาม, สถานะ, ประเภทกีฬา | Read |
-| ดูรายการสนามทั้งหมด | ดูรายการสนามพร้อมค้นหาและกรอง | Read |
-| ดูรายละเอียดสนาม | ดูข้อมูลเต็มของสนามแต่ละแห่ง | Read |
-| เพิ่มสนามใหม่ | กรอกฟอร์มเพื่อเพิ่มสนามกีฬาใหม่ | Create |
-| แก้ไขข้อมูลสนาม | แก้ไขราคา, สถานะ, รายละเอียด | Update |
-| ลบสนาม | ลบข้อมูลสนามที่ไม่ต้องการ | Delete |
+### ตารางสรุป Use-Case ทั้งหมด
+
+| # | Use-Case | CRUD | HTTP Method | Endpoint | MongoDB Method |
+|---|----------|:----:|-------------|----------|----------------|
+| 1 | เพิ่มสนามกีฬาใหม่ | Create | POST | `/api/fields` | `insertOne()` |
+| 2 | ดูรายการและรายละเอียดสนามกีฬา | Read | GET | `/api/fields` , `/api/fields/:id` | `find()` , `findOne()` |
+| 3 | แก้ไขข้อมูลสนามกีฬา | Update | PUT | `/api/fields/:id` | `findOneAndUpdate()` |
+| 4 | ลบสนามกีฬา | Delete | DELETE | `/api/fields/:id` | `findOneAndDelete()` |
+| 5 | ค้นหาและกรองข้อมูลสนาม | Read | GET | `/api/fields?query=...` | `find()` + `$regex` |
+
+---
+
+### Use-Case 1: การเพิ่มสนามกีฬาใหม่ (Create)
+
+| รายละเอียด | |
+|:-----------|:--|
+| **CRUD Operation** | **Create** |
+| **HTTP** | `POST /api/fields` |
+| **MongoDB Method** | `collection.insertOne(document)` |
+
+**ขั้นตอนการทำงาน:**
+- ผู้ใช้กดเมนู "เพิ่มสนาม" บน Sidebar → แสดงฟอร์มกรอกข้อมูล
+- กรอกข้อมูลสนาม: ชื่อสนาม, ประเภทกีฬา, ราคาต่อชั่วโมง, ตำแหน่ง, ความจุ, รายละเอียด
+- ระบบตรวจสอบข้อมูลที่จำเป็น (Validation) → ชื่อ, ประเภทกีฬา, ราคา ต้องไม่เป็นค่าว่าง
+- กดปุ่ม "บันทึก" → ส่งข้อมูลไป Backend ผ่าน `fetch()` แบบ POST
+- Backend สร้าง Document ใหม่ พร้อมตั้งค่า `createdAt` และ `updatedAt` อัตโนมัติ
+- บันทึกลง MongoDB ด้วย `insertOne()` → ได้ `_id` (ObjectId) อัตโนมัติ
+- แสดง Toast Notification "เพิ่มข้อมูลสำเร็จ!" และ redirect กลับหน้ารายการสนาม
+
+```
+ผู้ใช้กรอกฟอร์ม → Validation → POST /api/fields → insertOne() → MongoDB
+                                                                    ↓
+              Toast "สำเร็จ!" ← 201 Created + Document ←──────────┘
+```
+
+---
+
+### Use-Case 2: การดูรายการและรายละเอียดสนามกีฬา (Read)
+
+| รายละเอียด | |
+|:-----------|:--|
+| **CRUD Operation** | **Read** |
+| **HTTP** | `GET /api/fields` (ทั้งหมด) / `GET /api/fields/:id` (รายการเดียว) |
+| **MongoDB Method** | `collection.find()` / `collection.findOne()` |
+
+**ขั้นตอนการทำงาน:**
+- หน้าแรก (Dashboard) แสดงภาพรวม: จำนวนสนามทั้งหมด, พร้อมใช้งาน, ปิดปรับปรุง, จำนวนประเภทกีฬา
+- กดเมนู "สนามทั้งหมด" → แสดงรายการสนามทุกรายการ (เรียงล่าสุดก่อน)
+- แสดง Card แต่ละสนาม: ชื่อ, ประเภทกีฬา, ราคา, สถานะ, ตำแหน่ง
+- คลิกปุ่ม "ดูรายละเอียด" → Modal แสดงข้อมูลครบทุก field (ชื่อ + ประเภท + ราคา + ความจุ + รายละเอียด)
+- ข้อมูลดึงจาก MongoDB ด้วย `find()` (ทั้งหมด) หรือ `findOne()` (ตาม `_id`)
+
+```
+ผู้ใช้เปิดหน้า Dashboard/สนามทั้งหมด → GET /api/fields → find() → MongoDB
+                                                                      ↓
+                    แสดง Cards/Stats ← 200 OK + Array ←──────────────┘
+
+ผู้ใช้คลิก "ดูรายละเอียด" → GET /api/fields/:id → findOne({_id}) → MongoDB
+                                                                      ↓
+                       แสดง Modal ← 200 OK + Document ←──────────────┘
+```
+
+---
+
+### Use-Case 3: การแก้ไขข้อมูลสนามกีฬา (Update)
+
+| รายละเอียด | |
+|:-----------|:--|
+| **CRUD Operation** | **Update** |
+| **HTTP** | `PUT /api/fields/:id` |
+| **MongoDB Method** | `collection.findOneAndUpdate()` + `$set` operator |
+
+**ขั้นตอนการทำงาน:**
+- ผู้ใช้คลิกปุ่ม "แก้ไข" บน Card สนามที่ต้องการ → แสดงฟอร์มพร้อมข้อมูลเดิม
+- แก้ไขข้อมูลเฉพาะ field ที่ต้องการ เช่น ราคา, สถานะ, รายละเอียด
+- ระบบอัปเดตเฉพาะ field ที่เปลี่ยน ด้วย `$set` operator (ลดการเขียนข้อมูลซ้ำ)
+- อัปเดต `updatedAt` เป็น timestamp ปัจจุบันอัตโนมัติ
+- ใช้ `findOneAndUpdate()` กับ option `returnDocument: 'after'` → คืนค่า Document หลังอัปเดต
+- แสดง Toast Notification "แก้ไขข้อมูลสำเร็จ!" และ refresh รายการสนาม
+
+```
+ผู้ใช้แก้ไขฟอร์ม → PUT /api/fields/:id → findOneAndUpdate() + $set → MongoDB
+                                                                        ↓
+          Toast "แก้ไขสำเร็จ!" ← 200 OK + Updated Document ←─────────┘
+```
+
+---
+
+### Use-Case 4: การลบสนามกีฬา (Delete)
+
+| รายละเอียด | |
+|:-----------|:--|
+| **CRUD Operation** | **Delete** |
+| **HTTP** | `DELETE /api/fields/:id` |
+| **MongoDB Method** | `collection.findOneAndDelete()` |
+
+**ขั้นตอนการทำงาน:**
+- ผู้ใช้คลิกปุ่ม "ลบ" บน Card สนามที่ต้องการ
+- ระบบแสดง Modal ยืนยันการลบ → "คุณต้องการลบสนามนี้หรือไม่?"
+- กดยืนยัน → ส่ง Request DELETE ไป Backend
+- Backend ค้นหาและลบ Document ด้วย `findOneAndDelete()` → คืนค่าข้อมูลที่ถูกลบ
+- ลบแบบถาวร (Hard Delete) — Document หายไปจาก Collection ทันที
+- แสดง Toast Notification "ลบข้อมูลสำเร็จ!" และ refresh รายการสนาม
+
+```
+ผู้ใช้กด "ลบ" → Modal ยืนยัน → DELETE /api/fields/:id → findOneAndDelete() → MongoDB
+                                                                                ↓
+                    Toast "ลบสำเร็จ!" ← 200 OK + Deleted Document ←───────────┘
+```
+
+---
+
+### Use-Case 5: การค้นหาและกรองข้อมูลสนาม (Search & Filter)
+
+| รายละเอียด | |
+|:-----------|:--|
+| **CRUD Operation** | **Read** (with Query) |
+| **HTTP** | `GET /api/fields?sportType=...&isAvailable=...&search=...` |
+| **MongoDB Method** | `collection.find(filter)` + `$regex` operator |
+
+**ขั้นตอนการทำงาน:**
+- ผู้ใช้พิมพ์ชื่อสนามในช่อง Search → ค้นหาแบบ real-time พร้อม debounce
+- เลือก Dropdown ประเภทกีฬา → กรองเฉพาะ ฟุตบอล / บาสเกตบอล / แบดมินตัน / เทนนิส / วอลเลย์บอล / ว่ายน้ำ
+- เลือก Dropdown สถานะ → กรองเฉพาะ "พร้อมใช้งาน" หรือ "ปิดปรับปรุง"
+- สามารถใช้ Search + Filter ร่วมกันได้ (เช่น ค้นหา "สนาม" + กรอง "ฟุตบอล" + "พร้อมใช้งาน")
+- Backend สร้าง Filter Object แบบ dynamic จาก Query Parameters
+- ใช้ `$regex` กับ `$options: 'i'` สำหรับค้นหาชื่อแบบไม่สนตัวพิมพ์ใหญ่เล็ก
+
+```
+ผู้ใช้พิมพ์/เลือกตัวกรอง → GET /api/fields?search=สนาม&sportType=ฟุตบอล
+                                              ↓
+                         find({ name: { $regex: "สนาม", $options: "i" },
+                                sportType: "ฟุตบอล" })
+                                              ↓
+                              แสดงผลลัพธ์ที่กรองแล้ว
+```
+
+---
 
 ### ฟีเจอร์เด่นของ Frontend
 
-1. **Dashboard** — แสดงสถิติ: จำนวนสนามทั้งหมด, พร้อมใช้งาน, ปิดปรับปรุง, จำนวนประเภทกีฬา
-2. **Search & Filter** — ค้นหาสนามตามชื่อ, กรองตามประเภทกีฬา, กรองตามสถานะ
-3. **Form Validation** — ตรวจสอบข้อมูลก่อนส่ง (ชื่อ, ประเภท, ราคา เป็นข้อมูลจำเป็น)
-4. **Modal Dialog** — แสดงรายละเอียดสนาม, ยืนยันการลบ
-5. **Toast Notification** — แจ้งผลลัพธ์ (สำเร็จ/ล้มเหลว) แบบ popup
-6. **Connection Status** — แสดงสถานะการเชื่อมต่อกับ API แบบ real-time
-7. **Responsive Design** — รองรับทั้ง Desktop และ Mobile
+| # | ฟีเจอร์ | คำอธิบาย |
+|---|---------|----------|
+| 1 | **Dashboard** | แสดงสถิติ: จำนวนสนามทั้งหมด, พร้อมใช้งาน, ปิดปรับปรุง, จำนวนประเภทกีฬา |
+| 2 | **Search & Filter** | ค้นหาสนามตามชื่อ, กรองตามประเภทกีฬา, กรองตามสถานะ แบบ real-time |
+| 3 | **Form Validation** | ตรวจสอบข้อมูลก่อนส่ง — ชื่อ, ประเภท, ราคา เป็นข้อมูลจำเป็น |
+| 4 | **Modal Dialog** | แสดงรายละเอียดสนาม และ ยืนยันการลบแบบ popup |
+| 5 | **Toast Notification** | แจ้งผลลัพธ์ (สำเร็จ/ล้มเหลว) แบบ popup มุมบนขวา |
+| 6 | **Connection Status** | แสดงสถานะการเชื่อมต่อกับ API แบบ real-time (เขียว = เชื่อมต่อ, แดง = ขาด) |
+| 7 | **Responsive Design** | รองรับทั้ง Desktop และ Mobile ปรับ Layout อัตโนมัติ |
 
 ---
 
